@@ -1,0 +1,17 @@
+{
+  "name": "reginald-the-fox",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Roam a low-poly forest as one of 26 animals, together with anyone who has the link.",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "obscenity": "0.4.6",
+    "ws": "8.23.4"
+  }
+}
