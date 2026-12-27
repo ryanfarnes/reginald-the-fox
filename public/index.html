@@ -23,7 +23,7 @@
 :root{color-scheme:light;--board:#5a3a25;--deep:#3b2517;--cream:#fff1d6;--accent:#ff8b3d;--sky:#a9d3e4;--player:#9dff57}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;overflow:hidden;background:var(--sky);color:var(--cream);font:500 17px/1.45 "National Park",Overpass,"Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none}
+body{margin:0;overflow:hidden;touch-action:manipulation;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;background:var(--sky);color:var(--cream);font:500 17px/1.45 "National Park",Overpass,"Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -73,8 +73,8 @@ kbd{font:inherit}
 #acts{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px);display:none;gap:12px}
 @media(pointer:coarse){#acts:not([hidden]){display:flex}}
 #acts button{display:grid;place-content:center;justify-items:center;width:78px;height:78px;border-radius:50%;background:var(--board);box-shadow:inset 0 0 0 3px var(--deep),0 6px 16px #0004;font-size:15px;line-height:1.1;touch-action:none}
-#acts button:active{background:var(--accent);color:#2b1608}
-#do-jump{--c:0}#acts #do-jump:active{color:inherit;background:linear-gradient(to top,var(--accent) calc(var(--c)*100%),var(--board) 0)}
+#acts button:active,#acts button.held{background:var(--accent);color:#2b1608}#hud button.held{background:#7a4d2f}#hud #switch.held{background:#ffa260}
+#do-jump{--c:0}#acts #do-jump.held{box-shadow:inset 0 0 0 4px var(--accent),0 6px 16px #0004}#acts #do-jump:active,#acts #do-jump.held{color:inherit;background:linear-gradient(to top,var(--accent) calc(var(--c)*100%),var(--board) 0)}
 #charge{--c:0;position:fixed;left:0;top:0;z-index:2;width:112px;height:13px;padding:2.5px;border-radius:8px;background:#2b1608d9;box-shadow:0 2px 8px #0005;pointer-events:none;transition:opacity .16s}#charge i{display:block;height:100%;border-radius:6px;min-width:8px;width:calc(var(--c)*100%);background:var(--accent)}#charge.full i{background:#ffd84a;box-shadow:0 0 9px #ffd84a}
 #acts svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 #tip{position:fixed;z-index:4;left:16px;top:16px;pointer-events:none;width:max-content;max-width:calc(100vw - 290px);padding:9px 16px;background:#3b2517e6;border-radius:9px;font-size:16px;transition:opacity .6s}
@@ -114,6 +114,9 @@ kbd{font:inherit}
 #shout span{opacity:0;animation:swish 1.9s cubic-bezier(.2,.9,.3,1) forwards}#shout span:nth-child(2){animation-delay:.36s}#shout span:nth-child(3){animation-delay:.72s}#shout span:nth-child(even){--a:7deg;--x:.5em}
 @keyframes swish{0%{opacity:0;transform:translateX(calc(-1*var(--x,-.5em))) rotate(var(--a,-7deg))}14%{opacity:1;transform:none}70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-.25em)}}
 @media (prefers-reduced-motion:reduce){#shout span{opacity:1}}
+/* on phones the list of players is only for looking at: no invitation in it, and shorter rows, so that more fit */
+@media(pointer:coarse){#friends .copy,#friends .how{display:none}#friends{width:196px;max-height:62vh;overscroll-behavior:contain}#friends ul{margin:0}#friends p{margin:2px 4px 5px}#friends ul:empty{display:none}#friends li button{min-height:36px;cursor:default}#friends li canvas{width:30px;height:30px}#friends li button:hover{background:var(--deep)}#friends:has(ul:empty) p{margin:2px 4px}}
+.zoomed #view,.zoomed #acts button{touch-action:pinch-zoom}
 </style>
 </head>
 <body>
@@ -1153,16 +1156,34 @@ const up_ = a => a.c.young ? .62 : 1, noseAt = a => { const k = a.c.size, [f, h]
 const PUFFS = 150, puffs = Array.from({ length: PUFFS }, () => ({ life: 0 })), puffGeo = new T.IcosahedronGeometry(1, 1), puffFade = new T.InstancedBufferAttribute(new Float32Array(PUFFS), 1); puffGeo.setAttribute('fade', puffFade);
 const gasPaint = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, flatShading: true, emissive: '#ffffff', emissiveIntensity: .30 }); gasPaint.onBeforeCompile = s => { s.vertexShader = 'attribute float fade;varying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade=fade;'); s.fragmentShader = 'varying float vFade;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a*=vFade;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined(USE_COLOR)||defined(USE_COLOR_ALPHA)\ntotalEmissiveRadiance*=vColor.rgb;\n#endif'); };
 const gas = new T.InstancedMesh(puffGeo, gasPaint, PUFFS); gas.frustumCulled = false; gas.renderOrder = 2; gas.visible = false; S.add(gas); for (let i = 0; i < PUFFS; i++) gas.setColorAt(i, new T.Color('#ffffff'));
-let puffNo = 0; const tint_ = new T.Color(); function puff_(o) { const i = puffNo++ % PUFFS; Object.assign(puffs[i], { vx: 0, vy: 0, vz: 0, r0: .08, r1: .4, life: 5, all: 5, drag: 2, rise: .05, thick: .6, spin: any(-.6, .6), turn: any(0, 6) }, o); puffs[i].all = puffs[i].life; gas.setColorAt(i, tint_.set(o.color)); gas.instanceColor.needsUpdate = true; }
+let puffNo = 0; const tint_ = new T.Color(); function puff_(o) { const i = puffNo++ % PUFFS; Object.assign(puffs[i], { vx: 0, vy: 0, vz: 0, r0: .08, r1: .4, life: 5, all: 5, drag: 2, rise: .05, thick: .6, grow: 1.9, spin: any(-.6, .6), turn: any(0, 6) }, o); puffs[i].all = puffs[i].life; gas.setColorAt(i, tint_.set(o.color)); gas.instanceColor.needsUpdate = true; }
 const CHIPS = 150, chipAt = Array.from({ length: CHIPS }, () => ({ life: 0 })), chipMesh = new T.InstancedMesh(new T.TetrahedronGeometry(1), new T.MeshLambertMaterial({ flatShading: true }), CHIPS); chipMesh.frustumCulled = false; chipMesh.visible = false; S.add(chipMesh); for (let i = 0; i < CHIPS; i++) chipMesh.setColorAt(i, new T.Color('#ffffff'));
 let chipNo = 0; function chip(o) { const i = chipNo++ % CHIPS; Object.assign(chipAt[i], { vx: 0, vy: 0, vz: 0, g: 5.5, size: .02, flat: .4, low: -99, life: 2.5, rest: 1.2, a: any(0, 6), b: any(0, 6), wa: any(-9, 9), wb: any(-9, 9), drag: 0, down: false }, o); chipMesh.setColorAt(i, tint_.set(o.color)); chipMesh.instanceColor.needsUpdate = true; }
 function toss(x, y, z, tx, ty, tz, o = {}) { const t = any(.55, .85), g = 5.5; chip({ x, y, z, vx: (tx - x) / t, vz: (tz - z) / t, vy: (ty - y) / t + .5 * g * t, g, low: ty, size: any(.020, .044), color: ['#f3dcae', '#e3bf8a', '#cfa268', '#f8e8c6'][Math.floor(any(0, 4))], ...o }); }
 const Eu = new T.Euler(), P0 = new T.Vector3(), P1 = new T.Vector3();
 function bitsFly(dt) {
-  let some = false; puffs.forEach((p, i) => { if (p.life > 0) { some = true; p.life -= dt; const e = Math.exp(-p.drag * dt); p.vx *= e; p.vz *= e; p.vy = p.vy * e + p.rise * (1 - e); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.turn += p.spin * dt; const u = 1 - p.life / p.all, r = p.r0 + (p.r1 - p.r0) * (1 - (1 - Math.min(1, u * 1.9)) ** 2); M.compose(P0.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(p.turn, p.turn * .7, 0)), P1.setScalar(p.life > 0 ? r : 0)); puffFade.array[i] = p.thick * Math.min(1, u * 14) * Math.min(1, (1 - u) * 2.2) * clamp((P0.distanceTo(cam.position) - r - .15) / .9, 0, 1); } else M.makeScale(0, 0, 0); gas.setMatrixAt(i, M); });
+  let some = false; puffs.forEach((p, i) => { if (p.life > 0) { some = true; p.life -= dt; const e = Math.exp(-p.drag * dt); p.vx *= e; p.vz *= e; p.vy = p.vy * e + p.rise * (1 - e); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.turn += p.spin * dt; const u = 1 - p.life / p.all, r = p.r0 + (p.r1 - p.r0) * (1 - (1 - Math.min(1, u * p.grow)) ** 2); M.compose(P0.set(p.x, p.y, p.z), Q.setFromEuler(Eu.set(p.turn, p.turn * .7, 0)), P1.setScalar(p.life > 0 ? r : 0)); puffFade.array[i] = p.thick * Math.min(1, u * 14) * Math.min(1, (1 - u) * 2.2) * clamp((P0.distanceTo(cam.position) - r - .15) / .9, 0, 1); } else M.makeScale(0, 0, 0); gas.setMatrixAt(i, M); });
   if (some || gas.visible) { gas.instanceMatrix.needsUpdate = true; puffFade.needsUpdate = true; } gas.visible = some; some = false;
   chipAt.forEach((c, i) => { if (c.life > 0) { some = true; if (!c.down) { c.vy -= c.g * dt; if (c.drag) { const e = Math.exp(-c.drag * dt); c.vx *= e; c.vz *= e; c.vy = Math.max(c.vy, -.9); c.x += Math.sin(clock * 5 + i) * .25 * dt; } c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.a += c.wa * dt; c.b += c.wb * dt; if (c.y < c.low && c.vy < 0) { c.y = c.low; c.down = true; c.life = c.rest; } else c.life -= dt * .3; } else c.life -= dt; const s = c.size * Math.min(1, Math.max(0, c.life) * 3); M.compose(P0.set(c.x, c.y, c.z), Q.setFromEuler(Eu.set(c.down ? 0 : c.a, c.b, 0)), P1.set(s, s * c.flat, s * .7)); } else M.makeScale(0, 0, 0); chipMesh.setMatrixAt(i, M); });
   if (some || chipMesh.visible) chipMesh.instanceMatrix.needsUpdate = true; chipMesh.visible = some;
+}
+
+// Feathers: they burst off with a poof, slow down at once, and rock from side to side all the way to the ground
+const PLUMES = 22, plumes = Array.from({ length: PLUMES }, () => ({ life: 0 })), Ew = new T.Euler(0, 0, 0, 'YZX'), DOWNY = ['#d2a670', '#b98552', '#e8c897', '#fff3d8', '#c4935c']; let plumeNo = 0;
+const plumeMesh = (() => {                                // a quill with a vane on either side, barred, a little curved
+  const rows = [[-.12, .010], [.08, .014], [.18, .10], [.36, .155], [.55, .165], [.74, .135], [.90, .075], [1, 0]], P = [], C = [], at = (i, s) => { const [u, w] = rows[i]; return [u - .45 - w * .35 * Math.abs(s), .17 * Math.sin(Math.max(0, u) * 2.7) - w * .28 * Math.abs(s), w * s]; };
+  for (const s of [-1, 1]) for (let i = 0; i + 1 < rows.length; i++) { const q = [at(i, 0), at(i, s), at(i + 1, s), at(i + 1, 0)], c = i < 1 ? 1.2 : i % 2 ? 1 : .42; for (const k of s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { P.push(...q[k]); C.push(c, c, c); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide, emissive: '#4a3a28', emissiveIntensity: .5 }), PLUMES); m.frustumCulled = false; m.visible = false; S.add(m); for (let i = 0; i < PLUMES; i++) m.setColorAt(i, tint_.set('#ffffff')); return m;
+})();
+function pluck(a, n, k) {                                 // n feathers fly off in all directions, and go along with him for a moment
+  for (let i = 0; i < n; i++) { const j = plumeNo++ % PLUMES, u = (i + any(-.35, .35)) / n * 6.283, r = any(1.3, 2.7) * k; Object.assign(plumes[j], { x: a.x + Math.cos(u) * .2, y: a.y + .32 + any(-.12, .2), z: a.z + Math.sin(u) * .2, vx: Math.cos(u) * r + Math.sin(a.yaw) * a.v * .85, vy: any(.7, 2.3) * k, vz: Math.sin(u) * r + Math.cos(a.yaw) * a.v * .85, w: any(0, 6.3), spin: any(-2.2, 2.2), ph: any(0, 6.3), beat: any(2.3, 3.3), size: any(.20, .31), life: any(6, 9), down: false }); plumeMesh.setColorAt(j, tint_.set(DOWNY[j % 5])); } plumeMesh.instanceColor.needsUpdate = true;
+}
+function plumesFall(dt) {
+  if (!plumeMesh.visible && !plumes.some(p => p.life > 0)) return; let some = false; plumes.forEach((p, i) => {
+    if (p.life <= 0) { plumeMesh.setMatrixAt(i, M.makeScale(0, 0, 0)); return; } some = true; p.life -= dt; const wild = clamp((Math.hypot(p.vx, p.vy + .4, p.vz) - .25) / 1.6, 0, 1), k = 1 - wild;
+    if (!p.down) { const e = Math.exp(-2.1 * dt), c = Math.cos(p.ph += p.beat * dt); p.vx *= e; p.vz *= e; p.vy = p.vy * e - .42 * (1 - e); p.w += p.spin * (.35 + 2.5 * wild) * dt; p.x += (p.vx + Math.cos(p.w) * c * .85 * k) * dt; p.z += (p.vz - Math.sin(p.w) * c * .85 * k) * dt; p.y += (p.vy + .22 * k * (1 - 2 * Math.abs(c))) * dt; const low = Math.max(land(p.x, p.z), pool(p.x, p.z) > -9 ? WATER + (iced ? .05 : .01) : -99) + .02; if (p.y < low) { p.y = low; p.down = true; p.life = Math.min(p.life, 3); } }
+    M.compose(P0.set(p.x, p.y, p.z), Q.setFromEuler(Ew.set(p.down ? 0 : wild * p.ph * 1.7, p.w, p.down ? 0 : Math.sin(p.ph) * .62 * k + wild * p.ph)), P1.setScalar(p.size * Math.min(1, Math.max(0, p.life) * 1.6))); plumeMesh.setMatrixAt(i, M);
+  }); plumeMesh.visible = some; plumeMesh.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- trees: how thick a trunk is at each height, gnawing through it, the fall, and a new one growing in its place
@@ -1237,16 +1258,17 @@ function cutAt(x, z, F, age) { let best = null, bd = .8; for (const o of solids.
 const gasTones = ['#a9d638', '#8fc62f', '#74b32c', '#c3e65a', '#5f9f2b'];
 function deeds(a, dt) {
   { const l = a.mesh.material.userData.lit, on = a.deed === 'Stand' ? 1 : 0; if (on || l.value) { l.value = damp(l.value, on, on ? 7 : 5, dt); if (!on && l.value < .01) l.value = 0; } }      // a light on the paw that waves the smell away
-  if (a.deed !== a.deed0) { if (a.deed0 === 'Zap') unsinge(a); a.deed0 = a.deed; a.since_ = 0; a.shot = 0; if (a.deed === 'Zap') { a.poof = 0; if (bolt.on?.o !== a) hark('zap', a.x, a.y, a.z); a.said = 1.15; a.line = 'BZZZZZT!'; if (a === me || Math.hypot(a.x - cam.position.x, a.z - cam.position.z) < 16) rig.shake = a === me ? .07 : .03; } if (a.deed === 'Stand') { a.said = 2.8; a.line = 'Phew!'; } } if (!a.deed) return; a.since_ += dt; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = up_(a);
+  if (a.deed !== a.deed0) { if (a.deed0 === 'Zap') unsinge(a); a.deed0 = a.deed; a.since_ = 0; a.shot = 0; if (a.deed === 'Zap') { a.poof = 0; pluck(a, 3, .8); if (bolt.on?.o !== a) hark('zap', a.x, a.y, a.z); a.said = 1.15; a.line = 'BZZZZZT!'; if (a === me || Math.hypot(a.x - cam.position.x, a.z - cam.position.z) < 16) rig.shake = a === me ? .07 : .03; } if (a.deed === 'Stand') { a.said = 2.8; a.phew = (a.phew || 0) + 1; a.line = a.phew < 2 ? 'Phew!' : a.got ? 'You stink!' : 'Pee-yew!'; } } if (!a.deed) return; a.since_ += dt; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = up_(a);
   if (a.deed === 'Spray') {                               // from under the raised tail, back the way it was looking
-    const bx = a.x - s * a.k.reach * 1.35, bz = a.z - c * a.k.reach * 1.35, by = a.y + a.k.mid * 1.25; if (!a.shot) { hark('spray', bx, by, bz); const cx = a.x - s * 2.2, cz = a.z - c * 2.2; scare(cx, cz, 9, 4.2, 'Skunk'); for (const o of all) if (o !== a && o.c.kind !== 'Skunk' && Math.hypot(o.x - cx, o.z - cz) < 4.2 && Math.abs(o.y - a.y) < 3) { o.said = 2.6; o.line = 'Pee-yew!'; } }
-    while (a.shot < Math.min(34, a.since_ / .52 * 34)) { const t = a.shot++ / 34, w = any(-.42, .42), v = any(1.6, 5.4) * (.75 + .25 * k), d = Math.atan2(-s, -c) + w; puff_({ x: bx, y: by, z: bz, vx: Math.sin(d) * v, vz: Math.cos(d) * v, vy: any(-.1, 1.5), r0: .05, r1: any(.34, .78) * (.45 + .55 * k), life: any(5, 7.5), drag: 1.9, rise: .07, thick: any(.42, .66), color: gasTones[a.shot % 5] }); }
+    const bx = a.x - s * a.k.reach * 1.35, bz = a.z - c * a.k.reach * 1.35, by = a.y + a.k.mid * 1.25; if (!a.shot) { hark('spray', bx, by, bz); const cx = a.x - s * 2.2, cz = a.z - c * 2.2; scare(cx, cz, 9, 4.2, 'Skunk'); a.phew = 0; a.got = false; for (const o of reeks(a, cx, cz)) { a.got = true; o.said = 2.6; o.line = 'Pee-yew!'; } }
+    while (a.shot < Math.min(34, a.since_ / .52 * 34)) { const t = a.shot++ / 34, w = any(-.42, .42), v = any(1.6, 5.4) * (.75 + .25 * k), d = Math.atan2(-s, -c) + w; puff_({ x: bx, y: by, z: bz, vx: Math.sin(d) * v, vz: Math.cos(d) * v, vy: any(-.1, 1.5), r0: .05, r1: any(.34, .78) * (.45 + .55 * k), life: any(7.5, 11), grow: 2.9, drag: 1.9, rise: .05, thick: any(.42, .66), color: gasTones[a.shot % 5] }); }
   } else if (a.deed === 'Gnaw') {
     const it = a.tree && !a.tree.down ? a.tree : (a.tree = treeBy(a, 1.2)), [x, y, z] = noseAt(a); if (it) { const w = work(it, y); w.need = needOf(a); w.idle = 0; if ((a.rasp -= dt) < 0) { a.rasp = .2; hark('rasp', x, y, z, a === me ? 1 : .7); } w.t = Math.min(w.t + dt, w.need * (a === me ? 1 : .97)); progress(w); const u = w.t / w.need, h = heap(w, a, u); w.next -= dt; while (w.next < 0) { w.next += any(.05, .13); toss(x + any(-.03, .03), y + any(-.02, .05), z + any(-.03, .03), h.x + any(-.24, .24) * (.5 + u * .7), h.y + .03 + .06 * u, h.z + any(-.24, .24) * (.5 + u * .7)); } if (u > .82) { const q = (u - .82) * .05; w.m.copy(w.m0); w.m.elements[12] += Math.sin(clock * 34) * q * .25; w.m.elements[14] += Math.cos(clock * 29) * q * .25; for (const m of w.parts) { m.setMatrixAt(0, w.m); m.instanceMatrix.needsUpdate = true; } } }
   } else if (a.deed === 'Zap') singe(a, dt); else if (a.deed === 'Swish') { const wag = Math.sin(a.since_ * 13.6) > 0 ? 1 : -1; if (wag !== a.wagged) { a.wagged = wag; hark('swish', a.x, a.y, a.z); } while (a.shot < a.since_ / .09) { a.shot++; const d = a.k.reach * 2 + .06, w = Math.sin(a.since_ * 13.6) * .3, x = a.x - s * d + c * w, z = a.z - c * d - s * w; if (a.shot % 2) puff_({ x, y: land(x, z) + .04, z, vx: c * w * 1.6, vz: -s * w * 1.6, vy: .25, r0: .02, r1: any(.05, .11), life: .7, rise: .1, thick: .4, color: SEASONS[season].snow ? '#f4f8fc' : '#d8c69c' }); else chip({ x, y: land(x, z) + .03, z, vx: c * w * 3 + any(-.3, .3), vz: -s * w * 3 + any(-.3, .3), vy: any(.5, 1.1), g: 5, drag: 1, low: land(x, z) + .01, size: any(.010, .02), flat: .2, color: tone_('grass', 2 + a.shot % 5), rest: .8 }); } }
   else if (a.deed === 'Climb' && Math.abs(a.crawl || 0) > .08 && (a.rasp -= dt) < 0) { a.rasp = .30; hark('claws', a.x, a.y + a.k.mid, a.z, .8); }
   else if (a.deed === 'Climb' && a.climb?.slip > .12) { while (a.shot < a.since_ / .07) { a.shot++; const q = a.climb, [x, z, r] = trunkAt(q.it, a.y), o = q.ph + any(-.5, .5); chip({ x: x + Math.sin(o) * (r + .02), y: a.y + any(-.3, .5), z: z + Math.cos(o) * (r + .02), vx: Math.sin(o) * .6, vz: Math.cos(o) * .6, vy: .2, g: 6, low: land(x, z) + .01, size: any(.012, .024), color: tone_('bark', 2 + a.shot % 5), rest: 1 }); } }
 }
+const reeks = (a, x, z) => all.filter(o => o !== a && o.c.kind !== 'Skunk' && Math.hypot(o.x - x, o.z - z) < 4.2 && Math.abs(o.y - a.y) < 3);      // everyone in the cloud
 function scare(x, z, r, sec, but) { for (const a of all) if (!a.by && a.c.kind !== but && !a.den && Math.hypot(a.x - x, a.z - z) < r && Math.abs(a.y - land(x, z)) < 9 && !ringAt(a.x, a.z, a.y)) a.fear = { x, z, t: sec * any(.8, 1.25), w: any(-.4, .4) }; }
 
 // ---------- winter: in and out through the openings in the ice. Walk up to one, or press dive beside it, and the animal hops in; at the surface, jump or a push forward takes it out in one leap
@@ -1284,9 +1306,9 @@ function singe(a, dt) {                                   // everything you see 
   if (t < ZAP.jolt) {
     q.set(1, 0, calm ? .55 : t % .34 < .19 ? .96 : 0); crackle.visible = true; if ((crackle.next -= dt) < 0) { crackle.next = .045; arcs(x, y, z); } while (a.shot < t * 55) { a.shot++; const u = any(0, 6.283); bit({ x: x + Math.cos(u) * .3, y: y + any(-.25, .35), z: z + Math.sin(u) * .3, vx: Math.cos(u) * any(.6, 3), vz: Math.sin(u) * any(.6, 3), vy: any(-.4, 3), size: any(.006, .016), low: -99, air: false, life: any(.25, .7) }); } return;
   }
-  if (!a.poof) { a.poof = 1; a.shot = 0; crackle.visible = false; a.said = 1.9; a.line = 'Hoo did that?'; hark('poof', x, y, z); ringPuff(x, y, z, Math.sin(a.yaw) * a.v * .9, Math.cos(a.yaw) * a.v * .9); }
+  if (!a.poof) { a.poof = 1; a.shot = 0; crackle.visible = false; a.said = 1.9; a.line = 'Hoo did that?'; hark('poof', x, y, z); pluck(a, 7, 1.1); ringPuff(x, y, z, Math.sin(a.yaw) * a.v * .9, Math.cos(a.yaw) * a.v * .9); }
   const back = clamp((t - ZAP.limp) / (ZAP.end - ZAP.limp), 0, 1), w = t - ZAP.jolt, wink = (w > .55 && w < .67) || (w > .80 && w < .92) || (w > 1.45 && w < 1.57) ? 1 : 0; q.set(1 - back, wink, 0);
-  while (a.shot < Math.min(w, 1.05) / .15) { a.shot++; const u = Math.min(1, w / 1.05); puff_({ x: x + any(-.06, .06), y: y + any(0, .12), z: z + any(-.06, .06), vx: Math.sin(a.yaw) * a.v * .6 + any(-.1, .1), vy: any(.1, .35), vz: Math.cos(a.yaw) * a.v * .6 + any(-.1, .1), r0: .03, r1: any(.09, .16) * (1 - .45 * u), life: any(.6, 1.1), drag: 1.6, rise: .35, thick: any(.3, .5) * (1 - .4 * u), color: SMOKE[1 + a.shot % 4] }); }      // a few thin wisps
+  while (a.shot < Math.min(w, 1.75) / .115) { a.shot++; const u = Math.min(1, w / 1.75); puff_({ x: x + any(-.06, .06), y: y + any(0, .12), z: z + any(-.06, .06), vx: Math.sin(a.yaw) * a.v * .45 + any(-.1, .1), vy: any(.1, .3), vz: Math.cos(a.yaw) * a.v * .45 + any(-.1, .1), r0: .03, r1: any(.10, .18) * (1 - .4 * u), life: any(.8, 1.5), drag: 1.8, rise: .3, thick: any(.32, .52) * (1 - .4 * u), color: SMOKE[1 + a.shot % 4] }); }      // a trail of thin wisps
   if (back > 0 && a.poof < 2) { a.poof = 2; for (let i = 0; i < 10; i++) { const u = any(0, 6.283), r = any(.8, 2.4); chip({ x: x + Math.cos(u) * .15, y: y + any(-.2, .25), z: z + Math.sin(u) * .15, vx: Math.cos(u) * r, vz: Math.sin(u) * r, vy: any(-.3, 1.5), g: 3.5, low: Math.max(land(x, z), pool(x, z)) + .01, size: any(.010, .024), flat: .3, color: SMOKE[i % 3], rest: 1 }); } }
 }
 function ringPuff(x, y, z, gx, gz) {                           // the bang
@@ -1348,20 +1370,49 @@ function begin_(a) {                                      // back on the ground 
   a.charge = 0;
   const n = moveOf(a); a.v = 0; if (n === 'Climb') { const it = treeBy(a, 1.15); if (!it) return tell_('Stand beside a tree, then tap jump three times to climb.', 5); view.free = false; return mount(a, it); }
   if (n === 'Gnaw') { const it = treeBy(a, .95); if (!it) return tell_('Stand beside a tree, then tap jump three times to gnaw it down.', 5); a.tree = it; const [, y, , f] = noseAt(a), [x, z, r] = trunkAt(it, y), ph = Math.atan2(a.x - x, a.z - z); a.trick = { n, s: 0, t: 0, x0: a.x, z0: a.z, w0: a.yaw, x: x + Math.sin(ph) * (r + f - .015), z: z + Math.cos(ph) * (r + f - .015), w: ph + Math.PI }; return; }
-  if (n === 'Spray') { a.trick = { n, s: 0, t: 0, w0: a.yaw, side: Math.random() < .5 ? 1 : -1 }; view.free = true; view.swing = 0; view.yaw = wrap(view.yaw); return; }
+  if (n === 'Spray') { a.trick = { n, s: 0, t: 0, w0: a.yaw, da: Math.random() < .5 ? Math.PI : -Math.PI }; view.free = true; view.swing = 0; view.yaw = wrap(view.yaw); return; }
   a.trick = { n, s: 0, t: 0 }; shout(['swish,', 'swish,', 'swish']);
 }
 function stay(a, dt, mood) { a.v = damp(a.v, 0, 10, dt); a.spin = a.lead = damp(a.spin, 0, 10, dt); a.pv = 0; a.stood = floor(a.x, a.z, a.y + .02, a.k.step); a.mood = mood; a.still = 0; pose(a, dt); }
+// The skunk's whole performance: round in one hop, tail to the front, and spray. Up on its hind legs, nose held, a paw waving the smell away. Then straight through its own
+// cloud, round again on the far side, and the same once more at whoever got the worst of it. Touch the controls afresh and it is yours again.
+function whirl(a, k, dt) {                                // round by k.da in one hop. True once it is down again
+  const T_ = .36, u = Math.min(1, k.t / T_); if (!k.up) { k.up = true; k.a0 = a.yaw; a.air = true; a.leap = a.vy = PULL * T_ / 2; a.feet = null; a.grip = 0; a.dives = false; } a.vy -= PULL * dt; a.y += a.vy * dt; const h = floor(a.x, a.z, a.y + .06, a.k.step), w = a.yaw, down_ = u >= 1 || (a.y <= h && a.vy < 0 && u > .7); a.yaw = k.a0 + k.da * ease(u); a.spin = (a.yaw - w) / dt * .5; a.lead = 0; a.v = 0;
+  if (down_) { a.y = a.stood = h; a.air = k.up = false; a.vy = a.spin = 0; a.land = .6; a.yaw = wrap(k.a0 + k.da); } pose(a, dt); return down_;
+}
+function dash(a, w0) {                                    // the way through: as straight as it can be, over dry and open ground
+  const want = a.c.young ? 4.6 : 5.6; let best = null, bs = 0; if (a.den || a.tube || ringAt(a.x, a.z, a.y)) return null;
+  for (const off of [0, .13, -.13, .26, -.26, .39, -.39, .52, -.52]) {
+    const s = Math.sin(w0 + off), c = Math.cos(w0 + off); let y = a.y, d = .25; for (; d < want + .5; d += .25) {
+      const x = a.x + s * d, z = a.z + c * d, K = key(x, z), h = floor(x, z, y + .05, a.k.step); if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 2 || Math.abs(h - y) > .24 || pool(x, z) - h > a.k.float * .7 || (denMap.has(K) && denAt(x, z, y))) break;
+      if ((solids.get(K) || NONE).some(o => o.top ? topAt(o, x, z) > h + .05 : Math.hypot(o.x - x, o.z - z) < o.r + a.k.r + .12) || (logMap.get(K) || NONE).some(o => { const [u, v] = local(o, x, z); return Math.abs(u) < o.len + .25 && Math.abs(v) < o.w + a.k.r + .1; }) || RINGS.some(o => Math.hypot(o.x - x, o.z - z) < 4.2)) break;
+      if (all.some(o => o !== a && Math.abs(o.y - h) < 1.4 && Math.hypot(o.x - x, o.z - z) < o.k.reach * .8 + o.k.r + a.k.r)) break; y = h;
+    }
+    const far = Math.min(want, d - .5), score = far - Math.abs(off) * 2.4; if (far > want * .66 && score > bs) { bs = score; best = { x: a.x + s * far, z: a.z + c * far }; }
+  } return best;
+}
+const turnTo = (w, dt, rate) => { if (!look) view.yaw += wrap(w - view.yaw) * (1 - Math.exp(-rate * dt)); };
+function stink(a, k, q, dt, over_) {
+  const busy = q.go || q.turn || q.jump, next = s => { k.s = s; k.t = 0; }; if (!busy && !q.hold) k.let = true; const mine = busy && k.let; view.free = true;      // still holding on from before does not count
+  const at = () => { const o = k.hit; return o && Math.hypot(o.x - a.x, o.z - a.z) < 18 && Math.abs(o.y - a.y) < 5 && !o.den ? o : k.cloud; }, facing = () => { const o = at(); return Math.atan2(o.x - a.x, o.z - a.z); };
+  if (k.s === 0) { if (whirl(a, k, dt)) { const x = a.x + Math.sin(k.w0) * 2.2, z = a.z + Math.cos(k.w0) * 2.2; k.cloud = { x, z }; k.hit = reeks(a, x, z).sort((o, p) => player(p) - player(o) || Math.hypot(o.x - x, o.z - z) - Math.hypot(p.x - x, p.z - z))[0]; next(1); a.deed = 'Spray'; } return; }
+  if (k.s === 1) { if (k.t > .8) { next(2); a.deed = 'Stand'; } return stay(a, dt, a.deed === 'Stand' ? 'Stand' : ''); }
+  if (k.s === 2) {                                        // the first wave, in front of the cloud
+    if (mine && k.t > .9) return over_(); if (k.t < 2.7) return stay(a, dt, 'Stand'); a.deed = ''; k.to = dash(a, k.w0); k.da = wrap((k.to ? Math.atan2(k.to.x - a.x, k.to.z - a.z) : facing()) - a.yaw); next(k.to ? 3 : 5); }
+  if (k.s === 3 && !whirl(a, k, dt)) return; if (k.s === 3) return next(4);
+  if (k.s === 4) {                                        // through it
+    const dx = k.to.x - a.x, dz = k.to.z - a.z, far = Math.hypot(dx, dz); if (mine || a.wet) return over_(); k.slow = Math.abs(a.v) < .3 && k.t > .6 ? (k.slow || 0) + dt : 0;
+    if (far > .22 && k.t < 6 && k.slow < .7) { drive(a, { ...REST, go: clamp(far / .7, .35, 1), run: true, face: Math.atan2(dx, dz) }, dt); turnTo(Math.atan2(dx, dz), dt, 2.2); for (const p of puffs) if (p.life > 0) { const x = p.x - a.x, z = p.z - a.z, d = Math.hypot(x, z) || 1, R_ = p.r1 + .3; if (d < R_ && p.y < a.y + 1.2) { const f = (1 - d / R_) * a.v * 2.6 * dt; p.vx += x / d * f + Math.sin(a.yaw) * f; p.vz += z / d * f + Math.cos(a.yaw) * f; } } return; }      // the gas swirls after it
+    k.da = wrap(facing() - a.yaw); next(5);
+  }
+  if (k.s === 5) { if (Math.abs(k.da) < .5) next(6); else if (whirl(a, k, dt)) return next(6); else return; }
+  // the second wave, at whoever was sprayed. The camera moves round to its front, on the side of the waving paw
+  if (a.air || a.wet || (mine && k.t > .4) || k.t > 3.4) return over_(); a.deed = 'Stand'; const w = facing(); a.yaw += wrap(w - a.yaw) * (1 - Math.exp(-3.5 * dt)); const off = wrap(view.yaw + Math.PI - w); if (off < -.5 || off > 1.15) { k.way ??= Math.abs(wrap(off - 1.15)) < Math.abs(wrap(off + .5)) ? 1.05 : -.4; turnTo(w + k.way - Math.PI, dt, 2.4); } stay(a, dt, 'Stand');
+}
 function perform(a, q, dt) {
   const k = a.trick; k.t += dt; const over_ = () => { a.trick = null; a.deed = ''; a.mood = ''; drive(a, q, dt); };
   if (k.n === 'Hop') return hopping(a, k, dt); if (k.n === 'Take') { a.deed = 'Take'; if (k.t > .3) crumbs(a, dt); if (k.w.state !== 'lying' || (k.t > .3 && (q.go || q.jump))) return over_(); if (k.t > 2.1) { a.trick = null; take(k.w, a); a.deed = 'Carry'; tell_(touch ? 'Take it to the dam and tap Eat to add it.' : 'Take it to the dam and press E to add it.', 6); } return stay(a, dt, 'Gnaw'); } if (k.n === 'Swish') { a.deed = 'Swish'; if (k.t > 2.5 || (k.t > .5 && (q.go || q.jump))) return over_(); return stay(a, dt, 'Swish'); }
-  if (k.n === 'Spray') {
-    if (k.s === 0) {                                      // round in one hop, tail to the front
-      const T_ = .36, u = Math.min(1, k.t / T_); if (!k.up) { k.up = true; a.air = true; a.leap = a.vy = PULL * T_ / 2; a.feet = null; a.grip = 0; } a.vy -= PULL * dt; a.y += a.vy * dt; const h = floor(a.x, a.z, a.y + .06, a.k.step), w = a.yaw; a.yaw = k.w0 + Math.PI * ease(u) * k.side; a.spin = (a.yaw - w) / dt * .5; a.lead = 0; a.v = 0;
-      if (u >= 1 || (a.y <= h && a.vy < 0 && u > .7)) { a.y = a.stood = h; a.air = false; a.vy = 0; a.spin = 0; a.land = .6; a.yaw = wrap(k.w0 + Math.PI * k.side); k.s = 1; k.t = 0; a.deed = 'Spray'; } return pose(a, dt); }
-    if (k.s === 1) { if (k.t > .8) { k.s = 2; k.t = 0; a.deed = 'Stand'; } return stay(a, dt, a.deed === 'Stand' ? 'Stand' : ''); }
-    if (k.t > 3.9 || (k.t > .9 && (q.go || q.turn || q.jump))) return over_(); return stay(a, dt, 'Stand');
-  }
+  if (k.n === 'Spray') return stink(a, k, q, dt, over_);
   // gnawing: step up to the trunk, set to work, and stand back when it goes
   if (k.s === 0) { const u = Math.min(1, k.t / .5), e = ease(u), x = a.x, z = a.z; a.x = k.x0 + (k.x - k.x0) * e; a.z = k.z0 + (k.z - k.z0) * e; a.yaw = k.w0 + wrap(k.w - k.w0) * e; a.v = 0; a.mood = ''; a.stood = floor(a.x, a.z, a.y + .02, a.k.step); if (u >= 1) { k.s = 1; k.t = 0; a.deed = 'Gnaw'; } return pose(a, dt); }
   const it = a.tree, w = works.get(it); if (k.s === 1) {
@@ -1473,6 +1524,18 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerId === stick.id) { let x = (e.clientX - stick.ox) / 52, y = (e.clientY - stick.oy) / 52; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = y; $('stick').firstChild.style.transform = `translate(${x * 34}px,${y * 34}px)`; }
   else if (look && e.pointerId === look.id) { view.yaw -= (e.clientX - look.x) * .0055; view.free = true; view.tilt = clamp(view.tilt + (e.clientY - look.y) * .004, -.06, 1.15); look.x = e.clientX; look.y = e.clientY; }
 });
+// On iPhones a tap followed by a hold brings up the magnifying glass, whatever the style sheet says, and that is just how an owl is flown. It only stays away if the page
+// takes the touch for itself. So while you play every touch is taken, and buttons are pressed from here, which also lets one thumb steer while the other presses.
+const held = new Map(), inPlay = () => !!me && $('start').hidden && $('map').hidden, zoomed = () => (self.visualViewport?.scale ?? 1) > 1.04, long_ = () => $('friends').scrollHeight > $('friends').clientHeight + 4;
+const mineNow = e => inPlay() && !zoomed() && !(e.target.closest?.('#friends') && long_());
+document.body.addEventListener('touchstart', e => {
+  if (!mineNow(e)) return; if (e.cancelable) e.preventDefault();      // a long list may still be scrolled, and a page that was zoomed may be zoomed back
+  for (const t of e.changedTouches) { const b = t.target.closest?.('button'); if (b) { held.set(t.identifier, b); b.classList.add('held'); } }
+}, { passive: false, capture: true });
+for (const n of ['touchend', 'touchcancel']) document.body.addEventListener(n, e => {
+  if (e.cancelable && mineNow(e)) e.preventDefault(); for (const t of e.changedTouches) { const b = held.get(t.identifier); if (!b) continue; held.delete(t.identifier); b.classList.remove('held'); if (e.cancelable) e.preventDefault(); if (n === 'touchend' && !b.disabled && document.elementFromPoint(t.clientX, t.clientY)?.closest('button') === b) b.click(); }
+}, { passive: false, capture: true });
+self.visualViewport?.addEventListener('resize', () => document.body.classList.toggle('zoomed', zoomed())); if (touch) addEventListener('contextmenu', e => { if (inPlay()) e.preventDefault(); });
 const lift = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').hidden = true; } if (look && e.pointerId === look.id) look = null; };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { view.zoom = clamp(view.zoom * Math.exp(e.deltaY * .0012), .55, 3); e.preventDefault(); }, { passive: false });
@@ -1491,22 +1554,26 @@ const tile = {};
   const kinds = Object.keys(L.families), lone = kinds.filter(k => KIN[k].length < 2); for (const k of kinds) if (!lone.includes(k)) $('wait').before(board(k)); const two = document.createElement('div'); two.className = 'two'; two.append(...lone.map(board)); $('wait').before(two); }
 const tidy = s => typeof s === 'string' ? s.replace(/\p{C}/gu, '').trim().slice(0, 16) : '';
 function taken() { for (const a of all) { const b = tile[a.id], who = a.by && a.by !== 'me' ? a.by.name : ''; b.disabled = !ready || !!who; b.children[1].textContent = who; b.setAttribute('aria-pressed', a === me); b.title = who ? `${who} is playing ${a.name}` : ''; } }
-function choose(note) { if (!ready) return; closeMap(); down.clear(); $('start').hidden = false; $('close').hidden = !me; $('hud').hidden = $('acts').hidden = true; taken(); if (note) tell_(note); else { tipFor = 0; tipNext = null; $('tip').style.opacity = 0; $('tip').hidden = true; } }
+function choose(note) { if (!ready) return; closeMap(); down.clear(); $('start').hidden = false; $('close').hidden = !me; $('hud').hidden = $('acts').hidden = true; taken(); if (note) tell_(note); else hushTip(); }
+function hushTip() { tipFor = 0; tipNext = null; $('tip').style.opacity = 0; $('tip').hidden = true; }
 function shut() { if (!me) return; $('start').hidden = true; $('hud').hidden = $('acts').hidden = false; }
-let tipFor = 0, tipNext = null; function tell_(s, sec = 7, next = null) { tipNext = next; $('tip').hidden = false; $('tip').textContent = s; $('tip').style.opacity = 1; tipFor = sec; }
+let chosen = 0, tipFor = 0, tipNext = null; const novice = () => !touch || chosen < 2;      // on a phone only the first animal comes with the controls explained; after that, just what the new one can do
+function tell_(s, sec = 7, next = null) { tipNext = next; $('tip').hidden = false; $('tip').textContent = s; $('tip').style.opacity = 1; tipFor = sec; }
 $('switch').onclick = () => { $('switch').blur(); choose(); }; $('close').onclick = shut; $('who').onsubmit = e => { e.preventDefault(); $('nick').blur(); };
 function pick(id) {
   if (!tidy($('nick').value)) { $('who').classList.add('ask'); $('nick').focus(); return; }                                                  // friends need to know who is who
   if (cast[id] === me) return shut(); claim(id, () => play(id));
 }
 function play(id) {
-  const a = cast[id], first = !me; if (!timed) { timed = true; if (!guests.size && hosting()) { began = Date.now(); shareSeason(season); } } a.before = me?.id; if (me) { if (me.climb) letGo(me); me.by = null; me.look = 0; me.charge = 0; me.trick = null; me.deed = ''; me.tree = null; me.zap = null; putDown(me); if (me.perch) { me.perch = null; me.fly = true; me.vy = 1.5; } } armed = 0; taps.length = 0; a.alarm = a.fear = null; quit(a); if (!a.seen) { a.seen = true; if (!(first && START[a.id])) atHome(a); } me = a; a.by = 'me'; a.since = Date.now(); a.going = false; a.look = 0; a.eats = 0;
+  const a = cast[id], first = !me; chosen++; if (!timed) { timed = true; if (!guests.size && hosting()) { began = Date.now(); shareSeason(season); } } a.before = me?.id; if (me) { if (me.climb) letGo(me); me.by = null; me.look = 0; me.charge = 0; me.trick = null; me.deed = ''; me.tree = null; me.zap = null; putDown(me); if (me.perch) { me.perch = null; me.fly = true; me.vy = 1.5; } } armed = 0; taps.length = 0; a.alarm = a.fear = null; quit(a); if (!a.seen) { a.seen = true; if (!(first && START[a.id])) atHome(a); } me = a; a.by = 'me'; a.since = Date.now(); a.going = false; a.look = 0; a.eats = 0;
   view.free = false; view.tilt = .27; if (first && Math.hypot(a.x - from.x, a.z - from.z) < 14) { view.lead = 1; view.yaw = Math.atan2(a.x - from.x, a.z - from.z); view.goal = a.yaw; view.swing = 1.6; } else { view.yaw = a.yaw - .5; view.goal = a.yaw; view.swing = 1; view.set = 0; view.lead = 0; }
   for (const o of KIN[a.c.kind]) if (o !== a && !player(o) && Math.hypot(o.x - a.x, o.z - a.z) > 14) place(o);                               // the family is close by
-  $('myname').textContent = a.name; const c = $('switch').firstElementChild.getContext('2d'); c.clearRect(0, 0, 132, 132); c.drawImage(face[id], 0, 0); $('callname').textContent = a.k.slap ? 'Tail slap' : 'Call'; shut(); if (online()) $('friends').hidden = false; sentAt = 0;
-  tell_(a.k.wings ? (touch ? 'Hold Fly to climb, Down to land. Left thumb steers. Tap Perch near a branch to settle on it.' : 'Hold Space to take off and climb, Q to come down. W flies ahead, A and D turn. Tap Space near a branch to perch.') : touch ? 'Left thumb: up goes forward, down backs up, sideways turns. Right thumb looks around. Hold Jump to jump higher.' : 'W or \u2191 forward, S or \u2193 back up, A and D or \u2190 \u2192 turn. Shift runs. Space jumps: hold it to jump higher. Drag to look around. M opens the map, V turns the sound off or on', first ? 11 : 7, hintFor(a));
+  $('myname').textContent = a.name; const c = $('switch').firstElementChild.getContext('2d'); c.clearRect(0, 0, 132, 132); c.drawImage(face[id], 0, 0); $('callname').textContent = a.k.slap ? 'Tail slap' : 'Call'; shut(); panel(); sentAt = 0;
+  if (!novice()) return trickOf(a) ? tell_(trickOf(a), 8) : hushTip();
+  tell_(a.k.wings ? (touch ? 'Hold Fly to climb, Down to land. Left thumb steers. Tap Perch near a branch to settle on it.' : 'Hold Space to take off and climb, Q to come down. W flies ahead, A and D turn. Tap Space near a branch to perch.') : touch ? 'Left thumb: up goes forward, down backs up, sideways turns. Right thumb looks around. Hold Jump to jump higher.' : 'W or \u2191 forward, S or \u2193 back up, A and D or \u2190 \u2192 turn. Shift runs. Space jumps: hold it to jump higher. Drag to look around. M opens the map, V turns the sound off or on', first || touch ? 11 : 7, touch ? [!a.k.wings && trickOf(a), 'Tap to put the list of players away. Double tap the top right corner to bring it back.'] : hintFor(a));
 }
 const hintFor = a => { const tap = touch ? 'Tap Jump three times quickly' : 'Tap Space three times quickly', n = moveOf(a); return n === 'Spray' ? tap + ' to spray.' : n === 'Gnaw' ? tap + ' beside a tree to gnaw it down.' : n === 'Swish' ? tap + ' to swish your tail.' : n === 'Climb' ? tap + ' beside a tree to climb it.' : null; };
+const trickOf = a => a.k.wings ? 'Hold Fly to climb, Down to land. Tap Perch near a branch to settle on it.' : hintFor(a) || (a.act.Pounce ? 'Stand still, hold Jump, then let go to pounce.' : '');
 function visit(o) {                                       // hop over to a friend
   if (me.climb) letGo(me); me.trick = me.zap = me.perch = null; me.deed = ''; me.charge = 0; armed = 0;
   const s = Math.sin(o.yaw), c = Math.cos(o.yaw), e = 1.2 + o.k.reach + me.k.reach; me.x = o.x - s * e + c * .7; me.z = o.z - c * e - s * .7; me.yaw = o.yaw; settle(me); block(me, .05); me.y = me.wet ? me.y : floor(me.x, me.z); if (o.wet && me.wet) me.y = Math.min(me.y, Math.max(o.y, floor(me.x, me.z) + .05)); me.pop = 1; view.yaw = me.yaw; view.set = 0; view.swing = 0; view.free = false;
@@ -1519,12 +1586,12 @@ function release(g) { const a = g.a; if (a && a.by === g) { a.by = null; a.look 
 function drop(id) { const g = guests.get(id); if (!g) return; release(g); g.row.remove(); guests.delete(id); taken(); crowd(); }
 function hear(id, m) {                                    // m: who, name, x, z, y, yaw, v, st, mood, calls, all checked already
   let g = guests.get(id); if (!g) {
-    if (guests.size > 40) return; g = { id, a: null, name: '', snaps: [], calls: m.calls, row: document.createElement('li') }; const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'); b.type = 'button'; c.width = c.height = 72; n.append(document.createElement('b'), document.createElement('small')); b.append(c, n); b.insertAdjacentHTML('beforeend', ARROW); b.append(document.createElement('em')); b.onclick = () => { if (me && g.a) visit(g.a); b.blur(); }; g.row.append(b); $('list').append(g.row); guests.set(id, g); crowd();
+    if (guests.size > 40) return; g = { id, a: null, name: '', snaps: [], calls: m.calls, row: document.createElement('li') }; const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'); b.type = 'button'; c.width = c.height = 72; n.append(document.createElement('b'), document.createElement('small')); b.append(c, n); b.insertAdjacentHTML('beforeend', ARROW); b.append(document.createElement('em')); b.onclick = () => { if (me && g.a && !touch) visit(g.a); b.blur(); }; g.row.append(b); $('list').append(g.row); guests.set(id, g); crowd();
   }
   const a = all[m.who], fresh = g.a !== a; if (a.by === 'me') return; if (a.by && a.by !== g) { if (m.since !== undefined && a.by.since <= m.since) return; release(a.by); }   // already someone's: whoever chose first keeps it
   g.since = m.since;
   if (fresh) { release(g); g.a = a; a.by = g; g.snaps.length = 0; if (Math.hypot(m.x - a.x, m.z - a.z) > 3) { a.x = m.x; a.z = m.z; a.yaw = m.yaw; settle(a, m.y + .1); a.y = m.y; a.pop = 1; } }
-  if (fresh || g.name !== m.name) { g.name = m.name; const b = g.row.firstChild, c = b.firstChild.getContext('2d'); c.clearRect(0, 0, 72, 72); c.drawImage(face[a.id], 0, 0, 72, 72); b.children[1].firstChild.textContent = m.name; b.children[1].lastChild.textContent = a.name; b.title = 'Go to ' + m.name; b.setAttribute('aria-label', `Go to ${m.name}, playing ${a.name}`); taken(); }
+  if (fresh || g.name !== m.name) { g.name = m.name; const b = g.row.firstChild, c = b.firstChild.getContext('2d'); c.clearRect(0, 0, 72, 72); c.drawImage(face[a.id], 0, 0, 72, 72); b.children[1].firstChild.textContent = m.name; b.children[1].lastChild.textContent = a.name; b.title = touch ? '' : 'Go to ' + m.name; b.setAttribute('aria-label', `${touch ? '' : 'Go to '}${m.name}, playing ${a.name}`); taken(); }
   if (m.calls !== g.calls) { speak(a); g.calls = m.calls; }
   g.snaps.push({ t: performance.now(), ...m }); if (g.snaps.length > 14) g.snaps.shift();
 }
@@ -1557,6 +1624,17 @@ function labels(now) {
 }
 try { $('nick').value = localStorage.getItem('forest-name') || ''; } catch {}
 $('nick').oninput = () => { $('who').classList.remove('ask'); try { localStorage.setItem('forest-name', $('nick').value); } catch {} };
+// On a phone the list of players keeps out of the way: a tap anywhere puts it away, and two quick taps in the top right corner bring it back.
+let listed = true, listedAt = 0, nook = null; const roll = on => { listed = on; listedAt = performance.now(); nook = null; panel(); };
+function panel() { $('friends').hidden = !me || !online() || (touch && !listed); }
+if (touch) {
+  addEventListener('pointerdown', e => {
+    if (!inPlay()) return; const t = performance.now(), x = e.clientX, y = e.clientY; if (!$('friends').hidden) { if (e.target.closest?.('#friends') && long_()) nook = { t, x, y, list: true }; else if (t - listedAt > 300) roll(false); return; }
+    if (x < WIDE.w - Math.max(150, WIDE.w * .28) || y > Math.max(150, WIDE.h * .24) || e.target.closest?.('button')) { nook = null; return; }
+    if (nook && t - nook.t < 480 && Math.hypot(x - nook.x, y - nook.y) < 80) roll(true); else nook = { t, x, y };
+  }, { capture: true });
+  addEventListener('pointerup', e => { if (nook?.list) { const near = Math.hypot(e.clientX - nook.x, e.clientY - nook.y) < 10; nook = null; if (near) roll(false); } }, { capture: true });
+}
 // ---------- the map: the land from above in the colours of the season, everyone's home, who is where, and the season itself
 const HOUSES = [...DENS.map(d => ({ id: d.id, name: d.name, x: d.at[0] - d.s, z: d.at[1] - d.c, y: d.y + d.way[0][3] + 1.3, who: { Fox: 'reginald', Bear: 'boris', Lion: 'growler', Bobcat: 'bobby', Wolverine: 'wallace' }[d.id] })), { id: 'Skunk', name: "Skunks' log", x: LOG.x, z: LOG.z, y: land(LOG.x, LOG.z) + 2.7, who: 'mr-skunk' }, { id: 'Beaver', name: "Beavers' lodge", x: LODGE.x, z: LODGE.z, y: WATER + 3.2, who: 'mr-beaver' }, { id: 'Owl', name: "Mr. Owl's lookout", x: LOOKOUT.x, z: LOOKOUT.z, y: land(LOOKOUT.x, LOOKOUT.z) + 3, who: 'mr-owl' }, { id: 'Oak', name: 'The old oak', x: OAK.x + Math.cos(OAK.a) * 2.6, z: OAK.z - Math.sin(OAK.a) * 2.6, y: land(OAK.x, OAK.z) + 3.4 }];
 const SPAN = EDGE + 5, pct = v => (v + SPAN) / (2 * SPAN) * 100, MAP = 360; let relief = null, drawnFor = '', guide = null, posts_ = true, mapAt = 0, fpsAt = 0;
@@ -1730,7 +1808,7 @@ function meet() {
       const m = JSON.parse(e.data); if ('you' in m) { my = m.you; called.clear(); for (const [id, n] of m.names) called.set(id, tidy(n)); }
       if (m.name) { called.set(m.name[0], tidy(m.name[1])); const g = guests.get(m.name[0]), q = g?.snaps.at(-1); if (q) hear(g.id, { ...q, name: called.get(g.id) || 'Someone' }); }
       if ('yours' in m && asked?.who === m.yours) { const f = asked.then; asked = null; f(); }
-      if ('taken' in m) { asked = null; const a = all[m.taken]; if (a === me) { me.by = null; me = null; $('friends').hidden = true; } choose(`Someone is already playing ${a.name}. Pick someone else.`); }
+      if ('taken' in m) { asked = null; const a = all[m.taken]; if (a === me) { me.by = null; me = null; panel(); } choose(`Someone is already playing ${a.name}. Pick someone else.`); }
       if (Array.isArray(m.cut)) for (const c of [m.cut]) cutAt(+c[0], +c[1], +c[2], +c[3] || 0); if (Array.isArray(m.cuts)) for (const c of m.cuts) cutAt(+c[0], +c[1], +c[2], Math.max(6, +c[3] || 0));
       if ('keeper' in m) keeper = m.keeper; if (Object.hasOwn(SEASONS, m.season ?? '')) { turn(m.season); began = Date.now() - (num(m.age, 0, 1e6) || 0) * 1000; }
       if ('left' in m) { drop(m.left); called.delete(m.left); } return;
@@ -1808,8 +1886,8 @@ function homeAt(d, x, y, z) { let best = -9; for (const p of d.lane) { const e =
 let swam = false, fed = false, nibble = 0, near_ = false, nearAt = 0, perchTips = 0, rimTip = false, crewTip = 0, crewTips = 0, sank = false; const text = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
 function buttons() {                                      // the two round buttons change with where the animal is, and the first swim comes with a word of advice
   const w = me.wet, f = me.fly, rim = iced && !w && !f && !me.air && Math.abs(me.y - WATER) < .35 && opening(me).d < opening(me).h.r + 2.2 + me.k.reach; text('upname', w ? 'Up' : f && near_ ? 'Perch' : me.k.wings ? 'Fly' : 'Jump'); if (f && clock - nearAt > .2) { nearAt = clock; near_ = !me.perch && !!roostBy(me); if (near_ && perchTips < 2 && tipFor <= 0) { perchTips++; tell_(touch ? 'Tap Perch to settle on that branch.' : 'Tap Space to perch on that branch.', 5); } } else if (!f) near_ = false; text('downname', f ? 'Down' : 'Dive'); text('hudown', f ? 'Down' : 'Dive'); if ($('do-dive').hidden === (w || f || rim)) { $('do-dive').hidden = $('down').hidden = !(w || f || rim); if (!touch) $('eat').hidden = w || f || rim; }
-  if (rim && !rimTip) { rimTip = true; tell_(touch ? 'Tap Dive to hop through the opening.' : 'Press Q to hop through the opening.', 6); }
-  if (w && !swam) { swam = true; tell_((touch ? iced ? 'Hold Dive to go under. Hold Up to swim to an opening and leap out.' : 'Hold Dive to go under, Up to come back.' : iced ? 'Hold Q to dive. Hold Space to swim to an opening and leap out.' : 'Hold Q to dive, Space to come up.') + (me.k.slap ? (touch ? ' Try a tail slap, too.' : ' C slaps your tail.') : ''), 9); }
+  if (rim && !rimTip && novice()) { rimTip = true; tell_(touch ? 'Tap Dive to hop through the opening.' : 'Press Q to hop through the opening.', 6); }
+  if (w && !swam && novice()) { swam = true; tell_((touch ? iced ? 'Hold Dive to go under. Hold Up to swim to an opening and leap out.' : 'Hold Dive to go under, Up to come back.' : iced ? 'Hold Q to dive. Hold Space to swim to an opening and leap out.' : 'Hold Q to dive, Space to come up.') + (me.k.slap ? (touch ? ' Try a tail slap, too.' : ' C slaps your tail.') : ''), 9); }
 }
 const bar = { on: false, c: -1, off: 0 }; function gauge() {   // the bar over your animal while a jump is held: full means the highest leap it has in it
   const c = me.charge > .10 ? clamp((me.charge - .12) / (HOLD - .12), 0, 1) : -1, e = $('charge'); if (c >= 0) { spotOn.set(me.x, me.y + me.k.tall + .10, me.z).project(cam); e.style.transform = `translate(${((spotOn.x + 1) / 2 * WIDE.w).toFixed(1)}px,${((1 - spotOn.y) / 2 * WIDE.h).toFixed(1)}px) translate(-50%,-150%)`; }
@@ -1828,13 +1906,13 @@ function sim(dt) {
     if (again && !me.air) { again = false; if (down.has('up')) wish = .05; }      // pressed in mid-air and still held: gather again on landing
     let face = null, bite_ = me.eats > 0 ? 'Eat' : ''; if (bite_ && me.food) { const w = Math.atan2(me.food.x - me.x, me.food.z - me.z); if (Math.abs(wrap(w - me.yaw)) > .22) { face = w; bite_ = ''; me.eats = Math.max(me.eats, 3.1); } } me.eats = go || turn || wish > 0 ? 0 : Math.max(0, me.eats - dt);      // turns to the berries first
     const q = { go, turn, face, run: down.has('run') || stick.y < -.86, rise: on('up') - on('dive'), jump: wish > 0, hold: down.has('up'), mood: bite_ ? bite_ : me.eats > 0 ? '' : me.still > 60 ? 'Rest' : me.still > 25 ? 'Sit' : '' }; if (armed > 0) { armed -= dt; q.jump = false; if (!me.air && !me.wet && !me.fly && !me.ready && !me.trick && !me.climb) { armed = 0; begin_(me); } } if (upTap && !down.has('up')) { const t = performance.now() - upTap; upTap = 0; if (t < 320 && me.fly && !me.perch) { const p = roostBy(me); if (p) { roost(me, p); wish = 0; q.jump = false; } } } if (iced && me.wet && me.sub > .12 && q.rise > 0 && !turn && !ringAt(me.x, me.z, me.y)) { const { h, d } = opening(me); if (d > h.r - .5 && d < 16) { q.face = Math.atan2(h.x - me.x, h.z - me.z); if (!go) q.go = .95; } }      // holding Up under the ice heads for the nearest opening
-    if (iceHop(me, q, dt)) q.jump = false; me.perch ? perched(me, q, dt) : me.trick ? perform(me, q, dt) : me.climb ? climbing(me, q, dt) : drive(me, q, dt); wish = q.jump ? wish - dt : 0; sound(me) || mend([me]); deeds(me, dt); graze(me, dt); if (!fed && !me.wet && !me.fly && (nibble -= dt) < 0) { nibble = .5; if (foodBy(me, .35)) { fed = true; if (tipFor <= 0) tell_(touch ? 'Tap Eat to eat here.' : 'Press E to eat here.', 5); else fed = false; } }
-    gauge(); if (me.lull > 4 && !sank) { sank = true; tell_(touch ? 'Keep still and you sink. Hold Up to come back.' : 'Keep still and you sink. Hold Space to come back up.', 6); }
+    if (iceHop(me, q, dt)) q.jump = false; me.perch ? perched(me, q, dt) : me.trick ? perform(me, q, dt) : me.climb ? climbing(me, q, dt) : drive(me, q, dt); wish = q.jump ? wish - dt : 0; sound(me) || mend([me]); deeds(me, dt); graze(me, dt); if (!fed && novice() && !me.wet && !me.fly && (nibble -= dt) < 0) { nibble = .5; if (foodBy(me, .35)) { fed = true; if (tipFor <= 0) tell_(touch ? 'Tap Eat to eat here.' : 'Press E to eat here.', 5); else fed = false; } }
+    gauge(); if (me.lull > 4 && !sank && novice()) { sank = true; tell_(touch ? 'Keep still and you sink. Hold Up to come back.' : 'Keep still and you sink. Hold Space to come back up.', 6); }
     if (me.load && !me.trick && !me.deed) me.deed = 'Carry'; if (me.k.slap && !me.load && !me.trick && (crewTip -= dt) < 0) { crewTip = .6; if (lyingBy(me) && tipFor <= 0 && crewTips < 2) { crewTips++; tell_(touch ? 'Tap Eat to chew off a piece for the dam.' : 'Press E to chew off a piece for the dam.', 6); } }
     buttons();
     view.soft = view.free || look ? 0 : Math.min(1, (view.soft ?? 1) + dt * 1.8); if (!view.free && !look && view.swing <= 0) view.yaw += wrap(me.yaw - view.yaw) * (1 - Math.exp(-(turn ? 5 : 3) * view.soft * dt));
   }
-  if (tipFor > 0 && (tipFor -= dt) <= 0) { const n = tipNext; tipNext = null; n ? tell_(n, 9) : $('tip').style.opacity = 0; } trees(dt); drag(dt); bitsFly(dt); ripen(dt);
+  if (tipFor > 0 && (tipFor -= dt) <= 0) { const [n, ...rest] = [tipNext].flat().filter(Boolean); n ? tell_(n, 9, rest) : $('tip').style.opacity = 0; } trees(dt); drag(dt); bitsFly(dt); plumesFall(dt); ripen(dt);
   const now = performance.now(); tell(now);
   water.material.uniforms.t.value = sea.seaT.value = flow.uniforms.t.value = air.material.uniforms.t.value = calm ? 0 : clock; weather(dt); seasons(dt); drift(dt); if (!sunk ? Math.hypot(from.x - 3, from.z - 6) < 40 : true) shoal(dt); if (!calm) clouds.rotation.y = clock * .0022;
   for (const m of rings) if (m.visible) { m.life -= dt * .7; if (m.life <= 0) { m.visible = false; continue; } const k = 1 - m.life; m.scale.setScalar(.12 + k * m.size); m.material.opacity = Math.max(0, m.life) * .5; } if (!calm) flutter(dt, me ? me.x : 0, me ? me.z : -7);
@@ -1862,9 +1940,9 @@ function frame(t) {                                       // when frames come sl
 }
 function begin(d) {
   if (typeof d?.nick === 'string' && !$('nick').value) $('nick').value = d.nick; turn(d?.season || 'summer', true); { const t = num(d?.began, 0, 1e15); if (t) { began = Math.min(t, Date.now()); timed = true; } } seasons(1); dress(); for (const a of all) place(a);
-  $('wait').hidden = true; ready = true; taken(); if (cast[d?.me] && tidy($('nick').value)) { play(d.me); if (d.at && d.land === EDGE) { [me.x, me.z, me.yaw] = d.at; settle(me, d.y ?? -1e9); view.yaw = me.yaw; view.set = 0; } } requestAnimationFrame(frame); meet();
+  $('wait').hidden = true; ready = true; taken(); if (cast[d?.me] && tidy($('nick').value)) { chosen = num(d.chosen, 0, 99) || 0; play(d.me); if (d.at && d.land === EDGE) { [me.x, me.z, me.yaw] = d.at; settle(me, d.y ?? -1e9); view.yaw = me.yaw; view.set = 0; } } requestAnimationFrame(frame); meet();
 }
-self.forest = { EARS, SOUND, CHOIR, spot, tune, hark, listen, loud, wake, spring, topAt, doorway, weather, STORM, WIND, air, gustAt, stormAt, gustFrom, summon, set age(s) { began = Date.now() - s * 1000; }, get age() { return age(); }, LOG, LOOKOUT, PERCH, HOUSES, T, sim, draw, turn, seasons, DENS, RINGS, OAK, LODGE, HOLES, FALLS, UP, DOWN, FAR, LOOP, POND, denAt, ringAt, pool, high, slopeAt, patches, things, homely, rig, covered, crossing, sea, R, get season() { return season; }, camera, cull, all, cast, view, stick, floor, down, press, WATER, cam, land, settle, place, fishAt, play, pick, choose, guests, call, eat, visit, works, cuts, cutAt, zap, roostBy, roost, opening, labour, quit, hauling, damBy, helpOut, get laid() { return laid; }, damAt, target, strike, bits, treeBy, trunkAt, trunkOf, fell, wideAt, crownOf, puffs, chipAt, atHome, YARD, get armed() { return armed; }, think, drive, REST, logs, solids, get me() { return me; }, get online() { return online(); }, info: R.info, S };
+self.forest = { EARS, SOUND, CHOIR, spot, tune, hark, listen, loud, wake, spring, topAt, doorway, weather, STORM, WIND, air, gustAt, stormAt, gustFrom, summon, set age(s) { began = Date.now() - s * 1000; }, get age() { return age(); }, LOG, LOOKOUT, PERCH, HOUSES, T, sim, draw, turn, seasons, DENS, RINGS, OAK, LODGE, HOLES, FALLS, UP, DOWN, FAR, LOOP, POND, denAt, ringAt, pool, high, slopeAt, patches, things, homely, rig, covered, crossing, sea, R, get season() { return season; }, camera, cull, all, cast, view, stick, floor, down, press, WATER, cam, land, settle, place, fishAt, play, pick, choose, guests, call, eat, visit, works, cuts, cutAt, zap, roostBy, roost, opening, labour, quit, hauling, damBy, helpOut, get laid() { return laid; }, damAt, target, strike, bits, plumes, dash, treeBy, trunkAt, trunkOf, fell, wideAt, crownOf, puffs, chipAt, atHome, YARD, get armed() { return armed; }, think, drive, REST, logs, solids, get me() { return me; }, get online() { return online(); }, info: R.info, S };
 begin({});
 } catch (e) { console.error(e); fail(/WebGL/i.test(e) ? 'This browser has 3D graphics turned off, so the forest cannot be drawn.' : 'The forest did not load. Reload the page to try again.'); }
 </script>
