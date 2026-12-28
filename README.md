@@ -7,7 +7,7 @@ A peaceful low-poly forest to roam together. Type your name, pick one of 26 anim
 ## Who you can be
 
 - **Foxes:** Reginald, Elizabeth, Henry, George, Cecilia
-- **Grizzly bears:** Boris, Sarah, Sasha, Acen
+- **Grizzly bears:** Boris, Sarah, Sasha, Asen
 - **Mountain lions:** Growler, Mrs. Growler, Growler Jr.
 - **Skunks:** Mr. Skunk, Mrs. Skunk, Skunk Kit #1, Skunk Kit #2
 - **Wolverines:** Wallace, Willamina, Willy, Wanda
@@ -15,7 +15,7 @@ A peaceful low-poly forest to roam together. Type your name, pick one of 26 anim
 - **Bobcat:** Bobby
 - **Owl:** Mr. Owl
 
-Each character can be played by one person at a time. Relatives nobody is playing keep the nearest played one company from a few steps away: they hunt, graze, gnaw, play tag, sit and rest, each kind in its own way.
+Each character can be played by one person at a time. Relatives nobody is playing keep the nearest played one company from a few steps away: they hunt, graze, gnaw, play tag, sit and rest, each kind in its own way. When nobody plays any of a family any more, they stay about for half a minute and then head home.
 
 Every family has a home within a short walk of the pond: the foxes' den, the bears' cave up the mountainside, the mountain lions' den of fallen trees, Bobby's boulder, the skunks' hollow log, the wolverines' snow den, the beavers' lodge and Mr. Owl's lookout. There is also a cave behind the falls and a hollow old oak. Anyone may go into any of them. The mountains are to the north; on the other sides the woods go on into the haze.
 
@@ -42,19 +42,25 @@ Every family has a home within a short walk of the pond: the foxes' den, the bea
 
 Special moves:
 
-- **Skunks** turn round and spray.
-- **Fox kits** crouch and sweep their tails.
-- **Beavers** beside a tree gnaw it until it falls. Beavers nobody is playing come and drag it to the dam piece by piece. A new tree grows after a few minutes.
-- **Mountain lions, Bobby, wolverines and bears** beside a tree climb it. Bears slowly slip down again.
+- **Skunks** turn round and spray. Whoever the green cloud touches stinks, and everyone runs from them, until they take a bath in the pond or two minutes have gone by. A player's skunk that sprays three times within a minute gets a visit from Mr. Owl, unless somebody plays him: he circles over it and drops acorns on its head.
+- **Reginald and Elizabeth** dig a small hole when they are out in the open. It fades away after half a minute. **Fox kits** crouch and sweep their tails.
+- **Wolverines** out in the open dive into the ground and race along underneath, through earth or, in winter, through snow; steer as usual, and Space brings them up again.
+- **Beavers** beside a tree gnaw it until it falls. Beavers nobody is playing come and drag it to the dam piece by piece. A new tree grows after a few minutes. On top of their lodge they do a **cannonball** into the pond, or in winter into the nearest hole in the ice.
+- **Mountain lions and Bobby** facing another animal stalk it: low and slow, faster when it moves off, flat out when it runs. In range they leap, knock it over and pretend to eat it for two seconds; then it gets up again. Space or turning away ends the stalk.
+- **Mountain lions, Bobby, wolverines and bears** beside a tree climb it. Bears slowly slip down again. Away from trees, **bears** stand up and walk on two legs; one more jump brings them down.
 
 And without tapping three times:
 
-- **Foxes** that hold a jump while standing or trotting go straight up and come down nose first.
+- **Foxes** that hold a jump while standing or trotting go straight up and come down nose first. With a full jump in winter they get stuck head first in the snow.
+- **Young animals** that can leap high enough ride on Boris and Sarah: hold Space beside the bear. Space hops off again, and a bear that calls (C) shakes everyone off. A bear nobody is playing takes you for a walk.
+- **Grown animals**, except beavers and the owl, that run into a tree at full speed shake down acorns to eat, or snow in winter.
+- **Too many berries** cause gas, and anyone nobody is playing moves away from it.
+- **The seesaw** north of the pond: stand on the low end, and whoever lands on the high end sends you flying into the water, limp as a rag doll. The heavier they are, the higher you go. If you are alone, one of your family comes to play.
 - **Mr. Owl** settles on a branch when you tap Space near one in flight. In a thunderstorm he is the one the lightning finds; he flies on regardless.
 
 ## Seasons and weather
 
-Whoever has been in the forest longest chooses the season on the map. In spring, gusts blow blossoms about; in summer a thunderstorm comes through now and then; in autumn leaves fly; in winter it snows, and the pond freezes over with two openings in the ice. Walk into one, or press Q beside it, to go under; hold Space to swim to one and leap out. Pressing the current season again calls up its weather.
+Whoever has been in the forest longest chooses the season on the map. In spring, gusts blow blossoms about; in summer a thunderstorm comes through now and then; in autumn leaves fly; in winter it snows, now and then a short blizzard blows through, and the pond freezes over with two openings in the ice. Walk or jump over the edge of one to get in; hold Space to swim to one and leap out. They are the only way in or out. Whoever pushes on against the shore under the ice swims to the nearest one. The berries stay on the bushes all winter. Pressing the current season again calls up its weather.
 
 ## Private forests
 
